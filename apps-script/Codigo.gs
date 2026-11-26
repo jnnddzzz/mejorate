@@ -31,7 +31,7 @@ function doPost(e) {
     const cols = prepararColumna_(sheet);
     const cita = leerCita_(p["Día"], p["Hora"]);
     if (cita && ocupadas_().includes(cita.clave)) p["Estado"] = "Hora repetida: revisar";
-    sheet.appendRow(cols.map(c => c === COL_CITA ? (cita ? cita.texto : "") : (p[c] || "")));
+    sheet.appendRow(cols.map(c => c === COL_CITA ? (cita ? cita.texto : "") : comoTexto_(c, p[c] || "")));
     ordenar_(sheet);
     if (CREAR_EVENTO && cita) crearEvento_(p, cita.fecha);
     return ContentService.createTextOutput("ok");
@@ -75,6 +75,16 @@ function rehacerCalendario() {
 }
 
 // ----- Funciones internas -----
+
+/**
+ * Lo que escribe el cliente se guarda tal cual, como texto:
+ * «+34 647 631 013» no se convierte en una fórmula con #ERROR!, y nadie puede colar fórmulas.
+ */
+function comoTexto_(col, v) {
+  v = String(v);
+  if (col === "Teléfono" || /^[=+\-@]/.test(v)) return "'" + v;
+  return v;
+}
 
 function hoja_() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
