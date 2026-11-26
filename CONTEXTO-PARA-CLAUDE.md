@@ -30,13 +30,13 @@ Usa este documento como contexto para ayudarme con contenido, vídeos, ideas, te
 2. Después, la asesoría de pago:
    - **Online:** videollamada y seguimiento por WhatsApp.
    - **En persona, solo en Cádiz:** vamos de compras juntos y revisamos su armario.
-- Aún **no tengo precios públicos**. En el formulario pregunto el presupuesto: 100–200 €, 200–500 €, 500–1000 €, 1000–3000 €, 3000–5000 €, 5000–10 000 € y más de 10 000 € (mínimo 100 €, sin opción «no lo sé»).
+- Aún **no tengo precios públicos**. En el formulario pregunto el presupuesto: 100–200 €, 200–500 €, 500–1000 €, 1000–3000 €, 3000–5000 €, 5000–10 000 € y 10 000 € o más (mínimo 100 €, sin opción «no lo sé»).
 - Horario de citas: **lunes a jueves, de 15:30 a 19:30** (última cita a las 19:00), con huecos cada media hora (la videollamada dura 20 minutos).
 
 ## Mi web
 - **https://jnnddzzz.github.io/mejorate/**
 - Es un portal para **reservar la videollamada gratis**: no hay botón de llamar ni WhatsApp directo, solo se puede reservar.
-- Formulario: nombre, edad, sexo, teléfono, con qué le ayudo (vestimenta, colorimetría, barbería, cambio completo), qué estilo quiere transmitir, presupuesto y si después prefiere online o en persona.
+- Formulario: nombre, edad, sexo, teléfono (con prefijo de país), correo electrónico, con qué le ayudo (vestimenta, colorimetría, barbería, cambio completo), qué estilo quiere transmitir, presupuesto y si después prefiere online o en persona.
 - Las reservas se guardan en mi hoja de Google Sheets «Mejórate · Reservas» y me llega un aviso por email.
 - Estética: oscura, minimalista, tipo Apple, con titulares en tipografía serif elegante y detalles cromados.
 

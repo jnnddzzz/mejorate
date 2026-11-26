@@ -498,7 +498,8 @@ const submitBtn = $("#submit");
 const fval = name => (new FormData(form).get(name) || "").toString().trim();
 const CHECKS = {
   nombre: () => fval("nombre").length >= 2,
-  telefono: () => fval("telefono").replace(/\D/g, "").length >= 9,
+  telefono: () => fval("telefono").replace(/\D/g, "").length >= (fval("prefijo") === "+34" ? 9 : 6),
+  email: () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(fval("email")),
   edad: () => +fval("edad") >= 14 && +fval("edad") <= 99,
   sexo: () => !!fval("sexo"),
   tema: () => !!fval("tema"),
@@ -540,7 +541,9 @@ form.addEventListener("submit", async e => {
   if (missing.length) {
     missing.forEach(f => f.classList.add("invalid"));
     const first = missing[0];
-    errorBox.textContent = first.dataset.q === "telefono" ? "El WhatsApp necesita al menos 9 cifras." : "Completa lo que está marcado en rojo.";
+    errorBox.textContent = first.dataset.q === "telefono" ? "Revisa tu número de WhatsApp."
+      : first.dataset.q === "email" ? "Revisa tu correo electrónico (ejemplo: nombre@gmail.com)."
+      : "Completa lo que está marcado en rojo.";
     errorBox.hidden = false;
     first.scrollIntoView({ behavior: "smooth", block: "center" });
     const input = $("input:not([type=radio])", first);
@@ -549,6 +552,11 @@ form.addEventListener("submit", async e => {
   }
 
   const data = Object.fromEntries(new FormData(form));
+  // Número completo con el prefijo del país: «+34 647 631 013»
+  // (si ya lo escribió con + o 00 delante, se respeta el que puso)
+  const rawTel = data.telefono.trim();
+  const clean = t => t.replace(/[^\d ]/g, " ").replace(/\s+/g, " ").trim();
+  data.telefono = /^(\+|00)/.test(rawTel) ? `+${clean(rawTel.replace(/^(\+|00)/, ""))}` : `${data.prefijo} ${clean(rawTel)}`;
   const cuando = `${fmtLong.format(pick.date)} a las ${pick.time}`;
   const payload = {
     "Fecha de reserva": new Date().toLocaleString("es-ES"),
@@ -558,6 +566,7 @@ form.addEventListener("submit", async e => {
     "Edad": data.edad,
     "Sexo": data.sexo,
     "Teléfono": data.telefono,
+    "Email": data.email,
     "Le ayudo con": data.tema,
     "Estilo que quiere transmitir": data.estilo,
     "Presupuesto": data.presupuesto,
@@ -593,7 +602,7 @@ form.addEventListener("submit", async e => {
       body: new URLSearchParams({ ...payload, "Estado": "Pendiente" }) }),
     // Formspree: aviso por email
     CONFIG.formEndpoint && fetch(CONFIG.formEndpoint, { method: "POST", headers: { Accept: "application/json" },
-      body: toForm({ _subject: `Nueva videollamada: ${data.nombre}, ${cap(cuando)}` }) })
+      body: toForm({ _subject: `Nueva videollamada: ${data.nombre}, ${cap(cuando)}`, _replyto: data.email }) })
   ]);
   submitBtn.disabled = false;
   refreshForm();
@@ -605,6 +614,7 @@ form.addEventListener("submit", async e => {
     `📅 ${cap(cuando)}`,
     `👤 ${data.nombre}, ${data.edad} años (${data.sexo})`,
     `📞 ${data.telefono}`,
+    `✉️ ${data.email}`,
     `💬 ${data.tema} · Estilo: ${data.estilo}`,
     `💶 Presupuesto: ${data.presupuesto}`,
     `📍 Después: ${data.modalidad}`
