@@ -565,7 +565,8 @@ form.addEventListener("submit", async e => {
     "Nombre": data.nombre,
     "Edad": data.edad,
     "Sexo": data.sexo,
-    "Teléfono": data.telefono,
+    // «(+34) 662 307 307»: si empieza por «+», Google Sheets lo toma por una fórmula y sale #ERROR!
+    "Teléfono": data.telefono.replace(/^\+(\d+)/, "(+$1)"),
     "Email": data.email,
     "Le ayudo con": data.tema,
     "Estilo que quiere transmitir": data.estilo,
