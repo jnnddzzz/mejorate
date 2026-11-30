@@ -6,7 +6,8 @@
  *  1. Guarda en la hoja TODOS los datos del cliente.
  *  2. Ordena la hoja por día y hora de la cita (la más próxima arriba).
  *  3. Crea la cita en tu Google Calendar con avisos en el móvil antes de la videollamada.
- *  4. Le dice a la web qué horas están ya cogidas, para que nadie más pueda reservarlas
+ *  4. Comprueba el teléfono y el correo: si algo no cuadra, lo marca en «Estado».
+ *  5. Le dice a la web qué horas están ya cogidas, para que nadie más pueda reservarlas
  *     (a la web solo le llegan día y hora, nunca nombres ni teléfonos).
  *
  * Para liberar una hora: pon «Cancelada» en la columna Estado.
@@ -29,6 +30,7 @@ function doPost(e) {
     const p = Object.assign({}, e.parameter);
     const sheet = hoja_();
     const cols = prepararColumna_(sheet);
+    revisarDatos_(p);
     const cita = leerCita_(p["Día"], p["Hora"]);
     if (cita && ocupadas_().includes(cita.clave)) p["Estado"] = "Hora repetida: revisar";
     sheet.appendRow(cols.map(c => c === COL_CITA ? (cita ? cita.texto : "") : comoTexto_(c, p[c] || "")));
@@ -75,6 +77,21 @@ function rehacerCalendario() {
 }
 
 // ----- Funciones internas -----
+
+/**
+ * Deja el teléfono como «+34 612 345 678» (la web lo manda como «(+34) 612 345 678»)
+ * y, si el teléfono o el correo no tienen buena pinta, lo marca en Estado para que lo revises.
+ */
+function revisarDatos_(p) {
+  const tel = String(p["Teléfono"] || "").trim().replace(/^\((\+\d+)\)/, "$1");
+  p["Teléfono"] = tel;
+  if (p["Email"] !== undefined) p["Email"] = String(p["Email"]).trim().toLowerCase();
+  const fallos = [];
+  const cifras = tel.replace(/\D/g, "");
+  if (!/^\+/.test(tel) || cifras.length < 8 || cifras.length > 15) fallos.push("teléfono");
+  if (p["Email"] !== undefined && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(p["Email"])) fallos.push("correo");
+  if (fallos.length) p["Estado"] = "Revisar " + fallos.join(" y ");
+}
 
 /**
  * Lo que escribe el cliente se guarda tal cual, como texto:

@@ -494,12 +494,114 @@ loadBusy().then(set => { if (set) { busy = set; refreshAvailability(); } });
 const form = $("#booking-form");
 const errorBox = $("#form-error");
 const submitBtn = $("#submit");
+// ---------- Phone and email checks ----------
+// Number rules per country (mobile numbers, without the country code and without a leading 0).
+const PAISES = {
+  ES: { code: "+34", re: /^[67]\d{8}$/, ej: "612 345 678" },
+  PT: { code: "+351", re: /^9\d{8}$/, ej: "912 345 678" },
+  FR: { code: "+33", re: /^[67]\d{8}$/, ej: "6 12 34 56 78" },
+  IT: { code: "+39", re: /^3\d{8,9}$/, ej: "312 345 6789" },
+  DE: { code: "+49", re: /^1[5-7]\d{8,9}$/, ej: "151 2345 6789" },
+  GB: { code: "+44", re: /^7\d{9}$/, ej: "7123 456789" },
+  IE: { code: "+353", re: /^8\d{8}$/, ej: "85 123 4567" },
+  NL: { code: "+31", re: /^6\d{8}$/, ej: "6 12345678" },
+  BE: { code: "+32", re: /^4\d{8}$/, ej: "470 12 34 56" },
+  CH: { code: "+41", re: /^7[5-9]\d{7}$/, ej: "78 123 45 67" },
+  AD: { code: "+376", re: /^[346]\d{5}$/, ej: "312 345" },
+  GI: { code: "+350", re: /^5\d{7}$/, ej: "5712 3456" },
+  MA: { code: "+212", re: /^[67]\d{8}$/, ej: "612 345 678" },
+  RO: { code: "+40", re: /^7\d{8}$/, ej: "712 345 678" },
+  MX: { code: "+52", re: /^1?\d{10}$/, ej: "55 1234 5678" },
+  AR: { code: "+54", re: /^9?\d{10}$/, ej: "9 11 2345 6789" },
+  CO: { code: "+57", re: /^3\d{9}$/, ej: "321 123 4567" },
+  PE: { code: "+51", re: /^9\d{8}$/, ej: "912 345 678" },
+  CL: { code: "+56", re: /^9\d{8}$/, ej: "9 6123 4567" },
+  VE: { code: "+58", re: /^4\d{9}$/, ej: "412 123 4567" },
+  EC: { code: "+593", re: /^9\d{8}$/, ej: "99 123 4567" },
+  UY: { code: "+598", re: /^9\d{7}$/, ej: "94 123 456" },
+  PY: { code: "+595", re: /^9\d{8}$/, ej: "961 456 789" },
+  BO: { code: "+591", re: /^[67]\d{7}$/, ej: "7123 4567" },
+  DO: { code: "+1", re: /^8[024]9\d{7}$/, ej: "809 234 5678" },
+  CU: { code: "+53", re: /^5\d{7}$/, ej: "5123 4567" },
+  HN: { code: "+504", re: /^[389]\d{7}$/, ej: "9123 4567" },
+  GT: { code: "+502", re: /^[345]\d{7}$/, ej: "5123 4567" },
+  SV: { code: "+503", re: /^[67]\d{7}$/, ej: "7012 3456" },
+  NI: { code: "+505", re: /^[578]\d{7}$/, ej: "8123 4567" },
+  CR: { code: "+506", re: /^[5-8]\d{7}$/, ej: "8312 3456" },
+  PA: { code: "+507", re: /^6\d{7}$/, ej: "6123 4567" },
+  BR: { code: "+55", re: /^\d{2}9\d{8}$/, ej: "11 91234 5678" },
+  US: { code: "+1", re: /^[2-9]\d{2}[2-9]\d{6}$/, ej: "201 555 0123" },
+  XX: { code: "", re: null, ej: "+44 7123 456789" }
+};
+const groupDigits = d => d.replace(/(\d{3})(?=\d{2,})/g, "$1 ").trim();
+// Returns { ok, msg, full }: full is «+34 612 345 678»
+const phoneInfo = () => {
+  const pais = PAISES[fval("pais")] || PAISES.ES;
+  let raw = fval("telefono");
+  if (!raw) return { ok: false, msg: "" };
+  if (/[a-z]/i.test(raw)) return { ok: false, msg: "Escribe solo números." };
+  let digits = raw.replace(/\D/g, "");
+  if (!pais.code) { // «Otro país»: the full international number is needed
+    if (!/^\s*(\+|00)/.test(raw)) return { ok: false, msg: "Escribe el número con el prefijo de tu país, empezando por + (ej.: +44 7123 456789)." };
+    digits = digits.replace(/^00/, "");
+    return digits.length >= 8 && digits.length <= 15
+      ? { ok: true, full: `+${raw.replace(/^\s*(\+|00)/, "").replace(/[^\d ]/g, " ").replace(/\s+/g, " ").trim()}` }
+      : { ok: false, msg: "Ese número no parece completo." };
+  }
+  const cc = pais.code.replace(/\D/g, "");
+  if (/^\s*(\+|00)/.test(raw)) { // typed with a country code
+    digits = digits.replace(/^00/, "");
+    if (!digits.startsWith(cc)) return { ok: false, msg: "Ese prefijo no es el del país elegido: cambia el país en la lista o quita el prefijo." };
+    digits = digits.slice(cc.length);
+  }
+  digits = digits.replace(/^0+/, "");
+  if (pais.re.test(digits)) return { ok: true, full: `${pais.code} ${groupDigits(digits)}` };
+  if (fval("pais") === "ES" && /^[89]/.test(digits)) return { ok: false, msg: "Ese número es un fijo. Pon tu móvil con WhatsApp (empieza por 6 o 7)." };
+  return { ok: false, msg: `Ese número no es un móvil válido de ese país. Ej.: ${pais.ej}` };
+};
+const EMAIL_TYPOS = {
+  "gmial.com": "gmail.com", "gmal.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gnail.com": "gmail.com",
+  "gmail.co": "gmail.com", "gmail.es": "gmail.com", "gmail.con": "gmail.com", "gmail.cm": "gmail.com", "gmail.om": "gmail.com",
+  "hotmal.com": "hotmail.com", "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "hotmail.con": "hotmail.com", "hotmail.co": "hotmail.com",
+  "hotmal.es": "hotmail.es", "hotmial.es": "hotmail.es", "outlok.com": "outlook.com", "outlook.con": "outlook.com", "outllok.com": "outlook.com",
+  "yahooo.com": "yahoo.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "yahoo.e": "yahoo.es", "icloud.con": "icloud.com", "iclod.com": "icloud.com", "icloud.co": "icloud.com"
+};
+const emailInfo = () => {
+  const v = fval("email").toLowerCase();
+  if (!v) return { ok: false, msg: "" };
+  if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(v)) return { ok: false, msg: "Escribe un correo válido, por ejemplo nombre@gmail.com." };
+  const [user, dom] = v.split("@");
+  if (EMAIL_TYPOS[dom]) return { ok: false, msg: `¿Querías decir ${user}@${EMAIL_TYPOS[dom]}?`, fix: `${user}@${EMAIL_TYPOS[dom]}` };
+  return { ok: true };
+};
+const showHint = (el, info, touched, normal) => {
+  el.classList.toggle("bad", !info.ok && touched && !!info.msg);
+  el.classList.toggle("good", info.ok);
+  el.innerHTML = "";
+  if (!info.ok && touched && info.msg) {
+    el.textContent = info.msg;
+    if (info.fix) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "hint-fix"; b.textContent = "Sí, corregir";
+      b.addEventListener("click", () => { $("#f-email").value = info.fix; refreshForm(); });
+      el.append(" ", b);
+    }
+  } else el.textContent = info.ok && info.full ? `✓ ${info.full}` : normal;
+};
+const touched = new Set();
+["telefono", "email"].forEach(n => form.elements[n].addEventListener("blur", () => { touched.add(n); refreshForm(); }));
+// Choosing a country updates the example
+$("#f-prefijo").addEventListener("change", () => {
+  const pais = PAISES[fval("pais")];
+  $("#f-telefono").placeholder = pais.code ? pais.ej : "+44 7123 456789";
+});
+
 // Every answer is checked live: the field gets a tick and the button says how many are left.
 const fval = name => (new FormData(form).get(name) || "").toString().trim();
 const CHECKS = {
   nombre: () => fval("nombre").length >= 2,
-  telefono: () => fval("telefono").replace(/\D/g, "").length >= (fval("prefijo") === "+34" ? 9 : 6),
-  email: () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(fval("email")),
+  telefono: () => phoneInfo().ok,
+  email: () => emailInfo().ok,
   edad: () => +fval("edad") >= 14 && +fval("edad") <= 99,
   sexo: () => !!fval("sexo"),
   tema: () => !!fval("tema"),
@@ -519,6 +621,10 @@ const refreshForm = () => {
   submitBtn.classList.toggle("ready", !left.length);
   submitBtn.textContent = left.length ? `Te ${left.length === 1 ? "falta 1 dato" : `faltan ${left.length} datos`}` : "Reservar cita gratis";
   if (!left.length) errorBox.hidden = true;
+  const ph = phoneInfo(), em = emailInfo();
+  // show a problem as soon as the number looks complete, or once the field is left
+  showHint($("#tel-hint"), ph, touched.has("telefono") || fval("telefono").replace(/\D/g, "").length >= 9, `Móvil con WhatsApp. Ej.: ${(PAISES[fval("pais")] || PAISES.ES).ej}`);
+  showHint($("#email-hint"), em, touched.has("email") || /@.+\.[a-z]{2,}$/i.test(fval("email")), "");
 };
 form.addEventListener("input", refreshForm);
 form.addEventListener("change", refreshForm);
@@ -541,8 +647,9 @@ form.addEventListener("submit", async e => {
   if (missing.length) {
     missing.forEach(f => f.classList.add("invalid"));
     const first = missing[0];
-    errorBox.textContent = first.dataset.q === "telefono" ? "Revisa tu número de WhatsApp."
-      : first.dataset.q === "email" ? "Revisa tu correo electrónico (ejemplo: nombre@gmail.com)."
+    touched.add("telefono"); touched.add("email"); refreshForm();
+    errorBox.textContent = first.dataset.q === "telefono" ? (phoneInfo().msg || "Escribe tu número de WhatsApp.")
+      : first.dataset.q === "email" ? (emailInfo().msg || "Escribe tu correo electrónico.")
       : "Completa lo que está marcado en rojo.";
     errorBox.hidden = false;
     first.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -552,11 +659,9 @@ form.addEventListener("submit", async e => {
   }
 
   const data = Object.fromEntries(new FormData(form));
-  // Número completo con el prefijo del país: «+34 647 631 013»
-  // (si ya lo escribió con + o 00 delante, se respeta el que puso)
-  const rawTel = data.telefono.trim();
-  const clean = t => t.replace(/[^\d ]/g, " ").replace(/\s+/g, " ").trim();
-  data.telefono = /^(\+|00)/.test(rawTel) ? `+${clean(rawTel.replace(/^(\+|00)/, ""))}` : `${data.prefijo} ${clean(rawTel)}`;
+  // Número completo y comprobado, con el prefijo del país: «+34 647 631 013»
+  data.telefono = phoneInfo().full;
+  data.email = data.email.trim().toLowerCase();
   const cuando = `${fmtLong.format(pick.date)} a las ${pick.time}`;
   const payload = {
     "Fecha de reserva": new Date().toLocaleString("es-ES"),
